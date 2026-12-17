@@ -186,43 +186,43 @@ def make_tel_url(phone_number: str) -> str:
 
 def display_callback_tasks(tasks: list[dict[str, Any]]) -> None:
     """Affiche les tâches de rappel et leurs actions."""
-    st.header("Callback Tasks")
+    st.header("📌 Suivi des rappels")
 
     pending_tasks = [task for task in tasks if task["status"] == "pending"]
     completed_tasks = [task for task in tasks if task["status"] == "completed"]
     cancelled_tasks = [task for task in tasks if task["status"] == "cancelled"]
 
     col1, col2, col3 = st.columns(3)
-    col1.metric("Pending", len(pending_tasks))
-    col2.metric("Completed", len(completed_tasks))
-    col3.metric("Cancelled", len(cancelled_tasks))
+    col1.metric("À traiter", len(pending_tasks))
+    col2.metric("Terminés", len(completed_tasks))
+    col3.metric("Annulés", len(cancelled_tasks))
 
     if not tasks:
-        st.info("No callback tasks yet.")
+        st.info("Aucun rappel pour le moment.")
         return
 
     for task in tasks:
         with st.container(border=True):
-            st.write(f"**Task #{task['id']} — {task['description']}**")
+            st.write(f"**Rappel #{task['id']} — {task['description']}**")
 
             metadata = []
             if task.get("phone_number"):
                 metadata.append(task["phone_number"])
             if task.get("call_id") is not None:
-                metadata.append(f"Call #{task['call_id']}")
+                metadata.append(f"Appel #{task['call_id']}")
             if task.get("due_at"):
-                metadata.append(f"Due: {task['due_at']}")
+                metadata.append(f"Échéance : {task['due_at']}")
 
             if metadata:
                 st.caption(" · ".join(metadata))
 
             status = task["status"]
             if status == "pending":
-                st.warning("Pending")
+                st.warning("À traiter")
             elif status == "completed":
-                st.success("Completed")
+                st.success("Terminé")
             else:
-                st.caption("Cancelled")
+                st.caption("Annulé")
 
             if status == "pending":
                 action_cols = st.columns(3)
@@ -231,70 +231,70 @@ def display_callback_tasks(tasks: list[dict[str, Any]]) -> None:
                 with action_cols[0]:
                     if phone_number:
                         st.link_button(
-                            "📞 Call",
+                            "📞 Appeler",
                             make_tel_url(phone_number),
-                            use_container_width=True,
+                            width="stretch",
                         )
                     else:
                         st.button(
-                            "📞 Call",
+                            "📞 Appeler",
                             disabled=True,
-                            use_container_width=True,
+                            width="stretch",
                             key=f"call_disabled_{task['id']}",
                         )
 
                 with action_cols[1]:
                     if st.button(
-                        "✓ Complete",
+                        "✓ Terminer",
                         key=f"complete_{task['id']}",
-                        use_container_width=True,
+                        width="stretch",
                     ):
                         try:
                             update_callback_task_status(task["id"], "completed")
-                            st.success("Task marked as completed.")
+                            st.success("Rappel marqué comme terminé.")
                             st.rerun()
                         except requests.RequestException as error:
-                            st.error(f"Could not update task: {error}")
+                            st.error(f"Impossible de mettre à jour le rappel : {error}")
 
                 with action_cols[2]:
                     if st.button(
-                        "✕ Cancel",
+                        "✕ Annuler",
                         key=f"cancel_{task['id']}",
-                        use_container_width=True,
+                        width="stretch",
                     ):
                         try:
                             update_callback_task_status(task["id"], "cancelled")
-                            st.success("Task cancelled.")
+                            st.success("Rappel annulé.")
                             st.rerun()
                         except requests.RequestException as error:
-                            st.error(f"Could not update task: {error}")
+                            st.error(f"Impossible de mettre à jour le rappel : {error}")
 
-    st.subheader("Create a Callback Task")
+    st.subheader("Ajouter un rappel")
 
     call_options = [None] + [call["id"] for call in calls]
 
     with st.form("create_callback_task_form"):
         selected_call_id = st.selectbox(
-            "Link to an existing call (optional)",
+            "Associer à un appel (facultatif)",
             options=call_options,
-            format_func=lambda value: "No linked call" if value is None else f"Call #{value}",
+            format_func=lambda value: "Aucun appel associé" if value is None else f"Appel #{value}",
         )
         phone_number = st.text_input(
-            "Prospect phone number",
-            placeholder="+972501234567",
+            "Téléphone du prospect",
+            placeholder="+33612345678",
         )
         description = st.text_input(
-            "Task description",
-            placeholder="Call the prospect to arrange a viewing",
+            "Objet du rappel",
+            placeholder="Rappeler pour organiser une visite",
         )
         task_submitted = st.form_submit_button(
-            "Create Task",
+            "Créer le rappel",
             type="primary",
         )
 
     if task_submitted:
         if not phone_number.strip() or not description.strip():
-            st.warning("Please enter both a phone number and a description.")
+            st.warning("Saisissez un numéro de téléphone et un objet.")
         else:
             try:
                 create_callback_task(
@@ -302,10 +302,10 @@ def display_callback_tasks(tasks: list[dict[str, Any]]) -> None:
                     description=description.strip(),
                     call_id=selected_call_id,
                 )
-                st.success("Callback task created.")
+                st.success("Rappel créé.")
                 st.rerun()
             except requests.RequestException as error:
-                st.error(f"Could not create callback task: {error}")
+                st.error(f"Impossible de créer le rappel : {error}")
 
 
 
@@ -322,44 +322,48 @@ def display_analysis_result(
     d'un transcript ou d'un fichier audio.
     """
 
-    st.subheader(f"Analysis Result — {source}")
+    st.subheader(f"✨ Analyse enregistrée · {source}")
 
     # Le transcript est disponible dans les deux types de réponse.
     if result.get("transcript"):
-        with st.expander("View transcript"):
+        with st.expander("Lire la transcription"):
             st.write(result["transcript"])
 
     analysis = result["analysis"]
     lead_score = result["lead_score"]
 
-    # Présentation synthétique du score.
-    col1, col2 = st.columns(2)
+    score_col, summary_col = st.columns([1, 3])
+    with score_col:
+        st.metric("Score du prospect", f"{lead_score['score']}/100")
+        st.progress(lead_score["score"] / 100)
+        st.caption(f"Potentiel {lead_score['category']}")
+    with summary_col:
+        st.markdown("**En bref**")
+        st.write(analysis.get("summary") or "Aucun résumé disponible.")
 
-    with col1:
-        st.metric(
-            "Lead Score",
-            f"{lead_score['score']}/100",
-        )
+        fact_columns = st.columns(3)
+        facts = [
+            ("📍 Lieu", analysis.get("location")),
+            ("🏠 Type de bien", analysis.get("property_type")),
+            ("💰 Budget", analysis.get("budget")),
+            ("🗓️ Horizon", analysis.get("timeline")),
+            ("🎯 Intérêt", analysis.get("interest_level")),
+            ("➡️ Prochaine étape", analysis.get("next_action")),
+        ]
+        for index, (label, value) in enumerate(facts):
+            with fact_columns[index % 3]:
+                st.caption(label)
+                st.write(value if value not in (None, "") else "—")
 
-    with col2:
-        st.metric(
-            "Lead Category",
-            lead_score["category"].upper(),
-        )
+    with st.expander("Voir le détail de l'analyse et du score"):
+        st.json(analysis)
+        reasons = lead_score.get("reasons", [])
+        if reasons:
+            st.markdown("**Pourquoi ce score ?**")
+            for reason in reasons:
+                st.markdown(f"- {reason}")
 
-    # Informations extraites par Claude.
-    st.write("**AI Analysis**")
-    st.json(analysis)
-
-    # Raisons expliquant le score calculé.
-    st.write("**Scoring Reasons**")
-
-    for reason in lead_score.get("reasons", []):
-        st.write(f"- {reason}")
-
-    st.success(
-        f"Call #{result['id']} successfully saved."
-    )
+    st.success(f"Appel #{result['id']} enregistré avec succès.")
 
 
 def display_call_details(call_id: int) -> None:
@@ -368,266 +372,370 @@ def display_call_details(call_id: int) -> None:
     try:
         details = get_call_details(call_id)
 
-        st.subheader(f"Call #{details['id']} — Details")
-
-        st.write("**Transcript**")
-        st.write(details["transcript"])
-
-        st.write("**AI Analysis**")
-        st.json(details["analysis"])
-
+        st.subheader(f"📞 Appel #{details['id']}")
+        st.caption(f"Analysé le {details.get('created_at', '—')}")
+        analysis = details["analysis"]
         lead_score = details["lead_score"]
 
-        col1, col2 = st.columns(2)
-
-        with col1:
-            st.metric(
-                "Lead Score",
-                f"{lead_score['score']}/100",
+        score_col, summary_col = st.columns([1, 3])
+        with score_col:
+            st.metric("Score", f"{lead_score['score']}/100")
+            st.progress(lead_score["score"] / 100)
+            st.caption(f"Potentiel {lead_score['category']}")
+        with summary_col:
+            st.markdown("**Résumé de l'échange**")
+            st.write(analysis.get("summary") or "Aucun résumé disponible.")
+            st.caption(
+                f"Intention : {analysis.get('intent', '—')} · "
+                f"Localisation : {analysis.get('location') or '—'} · "
+                f"Statut : {analysis.get('lead_status', '—')}"
             )
+            st.markdown("**Prochaine action**")
+            st.write(analysis.get("next_action") or "Aucune action suggérée.")
 
-        with col2:
-            st.metric(
-                "Category",
-                lead_score["category"].upper(),
-            )
-
-        st.write("**Scoring Reasons**")
-
-        for reason in lead_score.get("reasons", []):
-            st.write(f"- {reason}")
+        detail_tabs = st.tabs(["Transcription", "Qualification", "Détails IA"])
+        with detail_tabs[0]:
+            st.write(details["transcript"])
+        with detail_tabs[1]:
+            reasons = lead_score.get("reasons", [])
+            if reasons:
+                for reason in reasons:
+                    st.markdown(f"- {reason}")
+            else:
+                st.info("Aucune justification de score disponible.")
+        with detail_tabs[2]:
+            st.json(analysis)
 
     except requests.RequestException as error:
         st.error(f"Could not retrieve call details: {error}")
 
 
 # ============================================================
-# 4. EN-TÊTE
-# ============================================================
-
-st.title("📞 CallIQ")
-st.subheader("AI-powered Call Intelligence Platform")
-
-st.divider()
-
-
-# ============================================================
-# 5. CHARGEMENT DE L'HISTORIQUE
+# 4. CHARGEMENT DES DONNÉES
 # ============================================================
 
 try:
     calls = get_calls()
-
 except requests.RequestException as error:
-    st.error(f"Unable to connect to the CallIQ API: {error}")
+    st.error(f"Impossible de joindre l'API CallIQ : {error}")
     st.stop()
 
 try:
     callback_tasks = get_callback_tasks()
 except requests.RequestException as error:
-    st.error(f"Unable to retrieve callback tasks: {error}")
+    st.error(f"Impossible de récupérer les rappels : {error}")
     callback_tasks = []
 
 
 # ============================================================
-# 6. INDICATEURS PRINCIPAUX
+# 5. IDENTITÉ VISUELLE ET SYNTHÈSE
 # ============================================================
 
-total_calls = len(calls)
+st.markdown(
+    """
+    <style>
+    .stApp {
+        background:
+            radial-gradient(ellipse at 92% 0%, rgba(108, 92, 231, .09), transparent 34%),
+            #f6f7fb;
+    }
+    [data-testid="stHeader"] { background: transparent; }
+    [data-testid="stMetric"] {
+        background: #ffffff;
+        border: 1px solid #e8eaf2;
+        border-radius: 16px;
+        padding: 18px 20px;
+        box-shadow: 0 5px 18px rgba(34, 39, 68, .045);
+    }
+    [data-testid="stMetricLabel"] p { color: #70768b; font-size: .88rem; }
+    [data-testid="stMetricValue"] { color: #242744; }
+    [data-testid="stTabs"] button { font-weight: 600; }
+    .calliq-hero {
+        background: linear-gradient(115deg, #242744 0%, #373b68 58%, #6258bd 100%);
+        border-radius: 24px;
+        color: white;
+        padding: 30px 34px;
+        margin: 4px 0 24px;
+        box-shadow: 0 16px 38px rgba(43, 45, 89, .18);
+    }
+    .calliq-hero h1 { color: white; margin: 0; font-size: 2rem; }
+    .calliq-hero p { color: #d7d9f0; margin: 8px 0 0; font-size: 1rem; }
+    .calliq-eyebrow {
+        color: #b8b8ff;
+        font-size: .74rem;
+        font-weight: 700;
+        letter-spacing: .14em;
+        text-transform: uppercase;
+        margin-bottom: 8px;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
-# Moyenne du lead score, avec protection contre une liste vide.
+st.markdown(
+    """
+    <div class="calliq-hero">
+        <div class="calliq-eyebrow">Call intelligence · Votre activité, en un regard</div>
+        <h1>📞 CallIQ</h1>
+        <p>Transformez chaque conversation en une prochaine action claire.</p>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
+total_calls = len(calls)
 average_score = (
     sum(call["score"] for call in calls) / total_calls
     if total_calls
     else 0
 )
-
-# Nombre de prospects classés dans la catégorie "high".
-high_quality_leads = sum(
-    call["category"] == "high"
-    for call in calls
+high_quality_leads = sum(call["category"] == "high" for call in calls)
+pending_callbacks = sum(task["status"] == "pending" for task in callback_tasks)
+high_quality_rate = (
+    f"{high_quality_leads / total_calls:.0%}" if total_calls else "—"
 )
 
-col1, col2, col3 = st.columns(3)
+metric_cols = st.columns(4)
+metric_cols[0].metric("Appels analysés", total_calls, help="Historique disponible")
+metric_cols[1].metric("Score moyen", f"{average_score:.1f}/100")
+metric_cols[2].metric("Leads à fort potentiel", high_quality_leads, high_quality_rate)
+metric_cols[3].metric("Rappels à traiter", pending_callbacks)
 
-col1.metric(
-    "Total Calls",
-    total_calls,
+overview_tab, calls_tab, tasks_tab, analysis_tab = st.tabs(
+    ["✨ Vue d'ensemble", "📚 Appels", "📌 Rappels", "＋ Nouvelle analyse"]
 )
 
-col2.metric(
-    "Average Lead Score",
-    f"{average_score:.1f}/100",
-)
-
-col3.metric(
-    "High-quality Leads",
-    high_quality_leads,
-)
-
-st.divider()
-
 
 # ============================================================
-# 7. CALLBACK TASKS
+# 6. VUE D'ENSEMBLE
 # ============================================================
 
-display_callback_tasks(callback_tasks)
+with overview_tab:
+    if "last_analysis" in st.session_state:
+        display_analysis_result(
+            result=st.session_state["last_analysis"],
+            source=st.session_state["last_analysis_source"],
+        )
+        st.divider()
 
-st.divider()
+    st.subheader("Le pouls de votre activité")
+    if calls:
+        calls_df = pd.DataFrame(calls)
+        chart_col1, chart_col2 = st.columns(2)
 
-
-# ============================================================
-# 8. DERNIÈRE ANALYSE EFFECTUÉE
-# ============================================================
-
-# Streamlit réexécute le script après certaines interactions.
-# session_state permet de conserver le dernier résultat entre
-# ces réexécutions.
-if "last_analysis" in st.session_state:
-
-    last_result = st.session_state["last_analysis"]
-    last_source = st.session_state["last_analysis_source"]
-
-    display_analysis_result(
-        result=last_result,
-        source=last_source,
-    )
-
-    st.divider()
-
-
-# ============================================================
-# 9. HISTORIQUE DES APPELS
-# ============================================================
-
-st.header("Call History")
-
-if calls:
-
-    # Transformation de la réponse JSON en tableau pandas.
-    df = pd.DataFrame(calls)
-
-    st.dataframe(
-        df,
-        use_container_width=True,
-        hide_index=True,
-    )
-
-    # Sélection d'un appel à consulter.
-    call_ids = [call["id"] for call in calls]
-
-    selected_id = st.selectbox(
-        "Select a call to inspect",
-        call_ids,
-    )
-
-    if st.button("View Call Details"):
-
-        st.session_state["selected_call"] = selected_id
-
-    # Affichage des détails de l'appel sélectionné.
-    if "selected_call" in st.session_state:
-
-        display_call_details(
-            st.session_state["selected_call"]
+        category_labels = {"high": "Élevé", "medium": "Moyen", "low": "Faible"}
+        category_order = ["Élevé", "Moyen", "Faible"]
+        category_chart = (
+            calls_df["category"]
+            .map(category_labels)
+            .value_counts()
+            .reindex(category_order, fill_value=0)
+            .rename("Prospects")
+            .to_frame()
+        )
+        intent_labels = {
+            "property_search": "Recherche de bien",
+            "pricing_question": "Question de prix",
+            "appointment_request": "Demande de visite",
+            "complaint": "Réclamation",
+            "other": "Autre",
+        }
+        intent_chart = (
+            calls_df["intent"]
+            .map(lambda value: intent_labels.get(value, value.replace("_", " ").title()))
+            .value_counts()
+            .rename("Appels")
+            .to_frame()
         )
 
-else:
-    st.info("No calls have been analyzed yet.")
+        with chart_col1:
+            st.markdown("**Qualification des prospects**")
+            st.bar_chart(category_chart, color="#7067d8")
+        with chart_col2:
+            st.markdown("**Intentions détectées**")
+            st.bar_chart(intent_chart, color="#38a99a")
 
+        if "created_at" in calls_df.columns:
+            trend = calls_df.sort_values("created_at").set_index("created_at")[["score"]]
+            st.markdown("**Évolution des scores**")
+            st.line_chart(trend, color="#7067d8")
 
-st.divider()
-
-
-# ============================================================
-# 10. ANALYSE D'UN NOUVEAU TRANSCRIPT
-# ============================================================
-
-st.header("Analyze a New Call")
-
-with st.form("analyze_call_form"):
-
-    transcript = st.text_area(
-        "Paste the call transcript",
-        height=200,
-        placeholder="Enter the phone call transcript here...",
-    )
-
-    submitted = st.form_submit_button(
-        "Analyze Transcript",
-        type="primary",
-    )
-
-if submitted:
-
-    if not transcript.strip():
-
-        st.warning("Please enter a transcript.")
-
+        st.subheader("Derniers échanges")
+        for call in calls[:4]:
+            category_emoji = {"high": "🟢", "medium": "🟡", "low": "⚪"}.get(
+                call["category"], "⚪"
+            )
+            with st.container(border=True):
+                summary_col, score_col = st.columns([5, 1])
+                with summary_col:
+                    st.markdown(
+                        f"**{category_emoji} Appel #{call['id']}** · "
+                        f"{call.get('created_at', 'Date inconnue')}"
+                    )
+                    st.write(call.get("summary") or "Résumé non disponible.")
+                    st.caption(
+                        f"Intention : {intent_labels.get(call.get('intent'), call.get('intent', '—'))}"
+                        f" · Lieu : {call.get('location') or 'Non précisé'}"
+                    )
+                with score_col:
+                    st.metric("Score", f"{call['score']}/100")
     else:
-
-        with st.spinner("Analyzing call with Claude..."):
-
-            try:
-                result = analyze_transcript(transcript)
-
-                # Sauvegarde du résultat dans la session Streamlit.
-                st.session_state["last_analysis"] = result
-                st.session_state["last_analysis_source"] = "Transcript"
-
-                # Sélection automatique du nouvel appel.
-                st.session_state["selected_call"] = result["id"]
-
-                # Recharge le dashboard pour actualiser les KPI
-                # et l'historique avec le nouvel appel.
-                st.rerun()
-
-            except requests.RequestException as error:
-                st.error(f"Transcript analysis failed: {error}")
-
-
-st.divider()
+        st.info("Aucun appel analysé pour l'instant. Lancez une première analyse pour voir apparaître vos indicateurs.")
 
 
 # ============================================================
-# 11. ANALYSE D'UN FICHIER AUDIO
+# 7. EXPLORATION ET DÉTAIL DES APPELS
 # ============================================================
 
-st.header("Analyze an Audio Call")
+with calls_tab:
+    st.subheader("Explorer les conversations")
+    if calls:
+        filter_col, search_col = st.columns([1, 2])
+        with filter_col:
+            category_filter = st.selectbox(
+                "Potentiel",
+                ["Tous", "Élevé", "Moyen", "Faible"],
+            )
+        with search_col:
+            search_term = st.text_input(
+                "Rechercher",
+                placeholder="Résumé, lieu ou intention…",
+            )
 
-uploaded_file = st.file_uploader(
-    "Upload a prospect audio recording",
-    type=["mp3", "wav", "m4a"],
-)
+        filtered_calls = calls
+        if category_filter != "Tous":
+            category_value = {"Élevé": "high", "Moyen": "medium", "Faible": "low"}[
+                category_filter
+            ]
+            filtered_calls = [
+                call for call in filtered_calls if call["category"] == category_value
+            ]
+        if search_term.strip():
+            query = search_term.strip().casefold()
+            filtered_calls = [
+                call
+                for call in filtered_calls
+                if query
+                in " ".join(
+                    str(call.get(key) or "")
+                    for key in ("summary", "location", "intent")
+                ).casefold()
+            ]
 
-if uploaded_file is not None:
+        table_df = pd.DataFrame(filtered_calls)
+        display_columns = [
+            column
+            for column in ("id", "created_at", "summary", "intent", "location", "score", "category")
+            if column in table_df.columns
+        ]
+        if filtered_calls:
+            st.dataframe(
+                table_df[display_columns],
+                width="stretch",
+                hide_index=True,
+                column_config={
+                    "id": st.column_config.NumberColumn("Appel", format="#%d"),
+                    "created_at": st.column_config.TextColumn("Date"),
+                    "summary": st.column_config.TextColumn("Résumé", width="large"),
+                    "intent": st.column_config.TextColumn("Intention"),
+                    "location": st.column_config.TextColumn("Lieu"),
+                    "score": st.column_config.ProgressColumn(
+                        "Score", min_value=0, max_value=100, format="%d/100"
+                    ),
+                    "category": st.column_config.TextColumn("Potentiel"),
+                },
+            )
 
-    # Permet d'écouter le fichier avant de lancer l'analyse.
-    st.audio(uploaded_file)
+            call_options = [call["id"] for call in filtered_calls]
+            selected_id = st.selectbox(
+                "Choisir un appel à consulter",
+                call_options,
+                format_func=lambda call_id: next(
+                    (
+                        f"Appel #{call_id} · "
+                        f"{next_call.get('summary', '')[:72]}"
+                        for next_call in filtered_calls
+                        if next_call["id"] == call_id
+                    ),
+                    f"Appel #{call_id}",
+                ),
+            )
+            if st.button("Afficher la fiche détaillée", type="primary"):
+                st.session_state["selected_call"] = selected_id
 
-    if st.button(
-        "Transcribe and Analyze Audio",
-        type="primary",
-    ):
+            if "selected_call" in st.session_state:
+                st.divider()
+                display_call_details(st.session_state["selected_call"])
+        else:
+            st.info("Aucun appel ne correspond à ces filtres.")
+    else:
+        st.info("L'historique est vide. Les appels analysés apparaîtront ici.")
 
-        with st.spinner(
-            "Transcribing audio and analyzing the call..."
-        ):
 
-            try:
-                result = analyze_audio(uploaded_file)
+# ============================================================
+# 8. RAPPELS
+# ============================================================
 
-                # Conserve le résultat après le rafraîchissement.
-                st.session_state["last_analysis"] = result
-                st.session_state["last_analysis_source"] = "Audio"
+with tasks_tab:
+    display_callback_tasks(callback_tasks)
 
-                # Le nouvel appel devient automatiquement
-                # l'appel sélectionné dans l'historique.
-                st.session_state["selected_call"] = result["id"]
 
-                # Actualise les statistiques et l'historique.
-                st.rerun()
+# ============================================================
+# 9. NOUVELLE ANALYSE
+# ============================================================
 
-            except requests.RequestException as error:
-                st.error(f"Audio analysis failed: {error}")
+with analysis_tab:
+    st.subheader("Donnez une nouvelle dimension à votre prochain appel")
+    st.caption("Collez une transcription ou importez un enregistrement audio.")
+    transcript_tab, audio_tab = st.tabs(["✍️ Transcription", "🎙️ Fichier audio"])
+
+    with transcript_tab:
+        with st.form("analyze_call_form"):
+            transcript = st.text_area(
+                "Transcription de l'appel",
+                height=240,
+                placeholder="Collez ici la conversation entre le prospect et votre équipe…",
+            )
+            submitted = st.form_submit_button(
+                "✨ Analyser la conversation",
+                type="primary",
+                width="stretch",
+            )
+
+        if submitted:
+            if not transcript.strip():
+                st.warning("Ajoutez une transcription avant de lancer l'analyse.")
+            else:
+                with st.spinner("Analyse de la conversation en cours…"):
+                    try:
+                        result = analyze_transcript(transcript)
+                        st.session_state["last_analysis"] = result
+                        st.session_state["last_analysis_source"] = "Transcription"
+                        st.session_state["selected_call"] = result["id"]
+                        st.rerun()
+                    except requests.RequestException as error:
+                        st.error(f"L'analyse de la transcription a échoué : {error}")
+
+    with audio_tab:
+        uploaded_file = st.file_uploader(
+            "Enregistrement du prospect",
+            type=["mp3", "wav", "m4a"],
+            help="Formats acceptés : MP3, WAV et M4A.",
+        )
+        if uploaded_file is not None:
+            st.audio(uploaded_file)
+            if st.button(
+                "🎧 Transcrire et analyser",
+                type="primary",
+                width="stretch",
+            ):
+                with st.spinner("Transcription et analyse de l'appel en cours…"):
+                    try:
+                        result = analyze_audio(uploaded_file)
+                        st.session_state["last_analysis"] = result
+                        st.session_state["last_analysis_source"] = "Audio"
+                        st.session_state["selected_call"] = result["id"]
+                        st.rerun()
+                    except requests.RequestException as error:
+                        st.error(f"L'analyse audio a échoué : {error}")
