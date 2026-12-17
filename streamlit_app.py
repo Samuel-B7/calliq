@@ -12,6 +12,7 @@ L'application Streamlit communique avec le backend FastAPI.
 """
 
 from typing import Any
+import re
 
 import pandas as pd
 import requests
@@ -138,6 +139,176 @@ def analyze_audio(uploaded_file: Any) -> dict[str, Any]:
     )
 
 
+
+def get_callback_tasks() -> list[dict[str, Any]]:
+    """Récupère les tâches de rappel."""
+    return api_request(
+        method="GET",
+        endpoint="/tasks",
+    )
+
+
+def create_callback_task(
+    phone_number: str,
+    description: str,
+    call_id: int | None = None,
+) -> dict[str, Any]:
+    """Crée une tâche de rappel."""
+    return api_request(
+        method="POST",
+        endpoint="/tasks",
+        json={
+            "call_id": call_id,
+            "phone_number": phone_number,
+            "description": description,
+            "due_at": None,
+        },
+    )
+
+
+def update_callback_task_status(
+    task_id: int,
+    status: str,
+) -> dict[str, Any]:
+    """Met à jour le statut d'une tâche de rappel."""
+    return api_request(
+        method="PATCH",
+        endpoint=f"/tasks/{task_id}/status",
+        params={"status": status},
+    )
+
+
+def make_tel_url(phone_number: str) -> str:
+    """Construit un lien tel: à partir d'un numéro."""
+    normalized = re.sub(r"[^0-9+]", "", phone_number)
+    return f"tel:{normalized}"
+
+
+def display_callback_tasks(tasks: list[dict[str, Any]]) -> None:
+    """Affiche les tâches de rappel et leurs actions."""
+    st.header("Callback Tasks")
+
+    pending_tasks = [task for task in tasks if task["status"] == "pending"]
+    completed_tasks = [task for task in tasks if task["status"] == "completed"]
+    cancelled_tasks = [task for task in tasks if task["status"] == "cancelled"]
+
+    col1, col2, col3 = st.columns(3)
+    col1.metric("Pending", len(pending_tasks))
+    col2.metric("Completed", len(completed_tasks))
+    col3.metric("Cancelled", len(cancelled_tasks))
+
+    if not tasks:
+        st.info("No callback tasks yet.")
+        return
+
+    for task in tasks:
+        with st.container(border=True):
+            st.write(f"**Task #{task['id']} — {task['description']}**")
+
+            metadata = []
+            if task.get("phone_number"):
+                metadata.append(task["phone_number"])
+            if task.get("call_id") is not None:
+                metadata.append(f"Call #{task['call_id']}")
+            if task.get("due_at"):
+                metadata.append(f"Due: {task['due_at']}")
+
+            if metadata:
+                st.caption(" · ".join(metadata))
+
+            status = task["status"]
+            if status == "pending":
+                st.warning("Pending")
+            elif status == "completed":
+                st.success("Completed")
+            else:
+                st.caption("Cancelled")
+
+            if status == "pending":
+                action_cols = st.columns(3)
+
+                phone_number = task.get("phone_number")
+                with action_cols[0]:
+                    if phone_number:
+                        st.link_button(
+                            "📞 Call",
+                            make_tel_url(phone_number),
+                            use_container_width=True,
+                        )
+                    else:
+                        st.button(
+                            "📞 Call",
+                            disabled=True,
+                            use_container_width=True,
+                            key=f"call_disabled_{task['id']}",
+                        )
+
+                with action_cols[1]:
+                    if st.button(
+                        "✓ Complete",
+                        key=f"complete_{task['id']}",
+                        use_container_width=True,
+                    ):
+                        try:
+                            update_callback_task_status(task["id"], "completed")
+                            st.success("Task marked as completed.")
+                            st.rerun()
+                        except requests.RequestException as error:
+                            st.error(f"Could not update task: {error}")
+
+                with action_cols[2]:
+                    if st.button(
+                        "✕ Cancel",
+                        key=f"cancel_{task['id']}",
+                        use_container_width=True,
+                    ):
+                        try:
+                            update_callback_task_status(task["id"], "cancelled")
+                            st.success("Task cancelled.")
+                            st.rerun()
+                        except requests.RequestException as error:
+                            st.error(f"Could not update task: {error}")
+
+    st.subheader("Create a Callback Task")
+
+    call_options = [None] + [call["id"] for call in calls]
+
+    with st.form("create_callback_task_form"):
+        selected_call_id = st.selectbox(
+            "Link to an existing call (optional)",
+            options=call_options,
+            format_func=lambda value: "No linked call" if value is None else f"Call #{value}",
+        )
+        phone_number = st.text_input(
+            "Prospect phone number",
+            placeholder="+972501234567",
+        )
+        description = st.text_input(
+            "Task description",
+            placeholder="Call the prospect to arrange a viewing",
+        )
+        task_submitted = st.form_submit_button(
+            "Create Task",
+            type="primary",
+        )
+
+    if task_submitted:
+        if not phone_number.strip() or not description.strip():
+            st.warning("Please enter both a phone number and a description.")
+        else:
+            try:
+                create_callback_task(
+                    phone_number=phone_number.strip(),
+                    description=description.strip(),
+                    call_id=selected_call_id,
+                )
+                st.success("Callback task created.")
+                st.rerun()
+            except requests.RequestException as error:
+                st.error(f"Could not create callback task: {error}")
+
+
+
 # ============================================================
 # 3. FONCTIONS D'AFFICHAGE
 # ============================================================
@@ -251,6 +422,12 @@ except requests.RequestException as error:
     st.error(f"Unable to connect to the CallIQ API: {error}")
     st.stop()
 
+try:
+    callback_tasks = get_callback_tasks()
+except requests.RequestException as error:
+    st.error(f"Unable to retrieve callback tasks: {error}")
+    callback_tasks = []
+
 
 # ============================================================
 # 6. INDICATEURS PRINCIPAUX
@@ -292,7 +469,16 @@ st.divider()
 
 
 # ============================================================
-# 7. DERNIÈRE ANALYSE EFFECTUÉE
+# 7. CALLBACK TASKS
+# ============================================================
+
+display_callback_tasks(callback_tasks)
+
+st.divider()
+
+
+# ============================================================
+# 8. DERNIÈRE ANALYSE EFFECTUÉE
 # ============================================================
 
 # Streamlit réexécute le script après certaines interactions.
@@ -312,7 +498,7 @@ if "last_analysis" in st.session_state:
 
 
 # ============================================================
-# 8. HISTORIQUE DES APPELS
+# 9. HISTORIQUE DES APPELS
 # ============================================================
 
 st.header("Call History")
@@ -355,7 +541,7 @@ st.divider()
 
 
 # ============================================================
-# 9. ANALYSE D'UN NOUVEAU TRANSCRIPT
+# 10. ANALYSE D'UN NOUVEAU TRANSCRIPT
 # ============================================================
 
 st.header("Analyze a New Call")
@@ -405,7 +591,7 @@ st.divider()
 
 
 # ============================================================
-# 10. ANALYSE D'UN FICHIER AUDIO
+# 11. ANALYSE D'UN FICHIER AUDIO
 # ============================================================
 
 st.header("Analyze an Audio Call")

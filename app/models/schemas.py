@@ -176,3 +176,27 @@ class CallDetailResponse(BaseModel):
     transcript: str
     analysis: CallAnalysis
     lead_score: LeadScore
+
+
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+
+class CallbackTaskCreate(BaseModel):
+    call_id: int | None = None
+    phone_number: str | None = None
+    description: str = Field(min_length=1)
+    due_at: datetime | None = None
+
+
+class CallbackTaskResponse(BaseModel):
+    id: int
+    call_id: int | None
+    phone_number: str | None
+    description: str
+    due_at: str | None
+    status: Literal["pending", "completed", "cancelled"]
+    created_at: str
+    updated_at: str

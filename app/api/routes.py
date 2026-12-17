@@ -26,6 +26,14 @@ from app.database.repository import (
 from app.services.llm_analysis import analyze_call
 from app.services.lead_scoring import calculate_lead_score
 
+from app.models.schemas import CallbackTaskCreate, CallbackTaskResponse
+from app.database.repository import (
+    create_callback_task,
+    get_callback_task,
+    list_callback_tasks,
+    update_callback_task_status,
+)
+
 router = APIRouter()
 
 
@@ -188,3 +196,56 @@ def analyze_audio(file: UploadFile = File(...)) -> CallDetailResponse:
 
     finally:
         file.file.close()
+
+
+@router.post("/tasks", response_model=CallbackTaskResponse, status_code=201)
+def create_task(payload: CallbackTaskCreate):
+    task_id = create_callback_task(
+        call_id=payload.call_id,
+        phone_number=payload.phone_number,
+        description=payload.description,
+        due_at=payload.due_at.isoformat() if payload.due_at else None,
+    )
+
+    task = get_callback_task(task_id)
+    return CallbackTaskResponse(**task)
+
+
+@router.get("/tasks", response_model=list[CallbackTaskResponse])
+def get_tasks(status: str | None = None):
+    if status and status not in {"pending", "completed", "cancelled"}:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid task status.",
+        )
+
+    return list_callback_tasks(status=status)
+
+
+@router.get("/tasks/{task_id}", response_model=CallbackTaskResponse)
+def get_task(task_id: int):
+    task = get_callback_task(task_id)
+
+    if task is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Task not found.",
+        )
+
+    return CallbackTaskResponse(**task)
+
+
+@router.patch("/tasks/{task_id}/status")
+def update_task_status(task_id: int, status: str):
+    updated = update_callback_task_status(
+        task_id=task_id,
+        status=status,
+    )
+
+    if not updated:
+        raise HTTPException(
+            status_code=404,
+            detail="Task not found.",
+        )
+
+    return get_callback_task(task_id)

@@ -8,6 +8,88 @@ from datetime import datetime, timezone
 from app.database.connection import get_connection
 from app.models.schemas import CallAnalysis, LeadScore
 
+from datetime import datetime, timezone
+
+
+def create_callback_task(
+    call_id: int | None,
+    phone_number: str | None,
+    description: str,
+    due_at: str | None = None,
+) -> int:
+    """Create a callback task and return its ID."""
+    now = datetime.now(timezone.utc).isoformat()
+
+    with get_connection() as connection:
+        cursor = connection.execute(
+            """
+            INSERT INTO callback_tasks (
+                call_id,
+                phone_number,
+                description,
+                due_at,
+                status,
+                created_at,
+                updated_at
+            )
+            VALUES (?, ?, ?, ?, 'pending', ?, ?)
+            """,
+            (
+                call_id,
+                phone_number,
+                description,
+                due_at,
+                now,
+                now,
+            ),
+        )
+
+        return cursor.lastrowid
+
+
+def get_callback_task(task_id: int) -> dict | None:
+    """Retrieve a callback task by ID."""
+    with get_connection() as connection:
+        row = connection.execute(
+            "SELECT * FROM callback_tasks WHERE id = ?",
+            (task_id,),
+        ).fetchone()
+
+    return dict(row) if row else None
+
+
+def list_callback_tasks(
+    status: str | None = None,
+    limit: int = 50,
+) -> list[dict]:
+    """List callback tasks, optionally filtered by status."""
+    with get_connection() as connection:
+        if status:
+            rows = connection.execute(
+                """
+                SELECT * FROM callback_tasks
+                WHERE status = ?
+                ORDER BY due_at IS NULL, due_at ASC, id DESC
+                LIMIT ?
+                """,
+                (status, limit),
+            ).fetchall()
+        else:
+            rows = connection.execute(
+                """
+                SELECT * FROM callback_tasks
+                ORDER BY
+                    CASE WHEN status = 'pending' THEN 0 ELSE 1 END,
+                    due_at IS NULL,
+                    due_at ASC,
+                    id DESC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+
+    return [dict(row) for row in rows]
+
 
 def save_call(
     transcript: str,
@@ -121,3 +203,28 @@ def list_calls(limit: int = 50):
         )
 
     return calls
+
+
+def update_callback_task_status(
+    task_id: int,
+    status: str,
+) -> bool:
+    """Update a callback task status."""
+    allowed_statuses = {"pending", "completed", "cancelled"}
+
+    if status not in allowed_statuses:
+        raise ValueError(f"Invalid status: {status}")
+
+    now = datetime.now(timezone.utc).isoformat()
+
+    with get_connection() as connection:
+        cursor = connection.execute(
+            """
+            UPDATE callback_tasks
+            SET status = ?, updated_at = ?
+            WHERE id = ?
+            """,
+            (status, now, task_id),
+        )
+
+    return cursor.rowcount > 0
