@@ -1,0 +1,9 @@
+
+fastapi[standard]
+anthropic
+python-dotenv
+pydantic-settings
+streamlit
+pytest
+httpx
+python-multipart
