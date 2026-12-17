@@ -1,0 +1,58 @@
+
+[
+  {
+    "id": "case_001",
+    "transcript": "Bonjour, je cherche à acheter un appartement de quatre pièces à Jérusalem. Mon budget maximum est de deux millions de shekels. Je souhaite déménager dans les deux prochains mois. Pourriez-vous me rappeler cette semaine pour me proposer des biens ?",
+    "expected": {
+      "intent": "property_search",
+      "location": "Jérusalem",
+      "budget": 2000000,
+      "currency": "ILS",
+      "callback_requested": true
+    }
+  },
+  {
+    "id": "case_002",
+    "transcript": "Bonjour, j'ai vu votre annonce pour un appartement à Jérusalem. Je voudrais simplement savoir quel est son prix et si les charges sont comprises. Je ne suis pas encore à la recherche active d'un logement.",
+    "expected": {
+      "intent": "pricing_question",
+      "location": "Jérusalem",
+      "budget": null,
+      "currency": null,
+      "callback_requested": false
+    }
+  },
+  {
+    "id": "case_003",
+    "transcript": "Bonjour, je vous appelle car je suis très mécontent du service. Cela fait trois semaines que j'attends une réponse concernant un problème dans mon appartement. Personne ne m'a rappelé et je souhaite déposer une réclamation.",
+    "expected": {
+      "intent": "complaint",
+      "location": null,
+      "budget": null,
+      "currency": null,
+      "callback_requested": false
+    }
+  },
+  {
+    "id": "case_004",
+    "transcript": "Bonjour, je cherche un appartement de trois pièces à Beit Shemesh. Mon budget est de 1 500 000 shekels. J'aimerais visiter un bien la semaine prochaine. Est-ce possible de fixer un rendez-vous ?",
+    "expected": {
+      "intent": "appointment_request",
+      "location": "Beit Shemesh",
+      "budget": 1500000,
+      "currency": "ILS",
+      "callback_requested": false
+    }
+  },
+  {
+    "id": "case_005",
+    "transcript": "Bonjour, je souhaite louer un appartement à Jérusalem. Je cherche deux chambres, mais je n'ai pas encore défini de budget. Je voudrais emménager dès que possible. Pourriez-vous me recontacter demain afin que nous discutions des possibilités ?",
+    "expected": {
+      "intent": "property_search",
+      "location": "Jérusalem",
+      "budget": null,
+      "currency": null,
+      "callback_requested": true
+    }
+  }
+]
