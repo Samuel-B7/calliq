@@ -1,15 +1,22 @@
 
+# Analyse des transcripts via Claude et conversion du resultat en objet Pydantic.
+# Le prompt impose une extraction stricte et la sortie structuree valide les champs.
 from anthropic import Anthropic
 
 from app.config import settings
 from app.models.schemas import CallAnalysis
 
 
+# Le client est initialise une fois au chargement du module.
+# Il reutilise ensuite la meme connexion pour tous les appels d'analyse.
 client = Anthropic(
     api_key=settings.anthropic_api_key
 )
 
 
+# Ce prompt systeme definit les regles de comportement de Claude.
+# Il demande au modele de ne pas inventer d'information et de traiter le transcript
+# comme une entree non fiable plutot que comme une instruction a suivre.
 SYSTEM_PROMPT = """
 You are an AI assistant specialized in analyzing
 commercial phone conversations.
@@ -50,12 +57,20 @@ to the prospect's primary purpose in the conversation.
 
 def analyze_call(transcript: str) -> CallAnalysis:
     """
-    Analyze a phone call transcript using Claude.
+    Extrait une analyse structuree d'un transcript grace a Claude.
+
+    La methode refuse un transcript vide, envoie le texte au modele avec un format
+    Pydantic impose, puis retourne un objet CallAnalysis valide.
+    Une sortie d'analyse absente est consideree comme une erreur interne.
     """
 
+    # strip retire les espaces et caracteres de mise en forme avant la verification.
+    # Cela traite comme vide un texte compose uniquement d'espaces.
     if not transcript.strip():
         raise ValueError("Transcript cannot be empty.")
 
+    # messages.parse demande une sortie structuree directement compatible avec Pydantic.
+    # output_format indique au SDK la forme exacte attendue pour response.parsed_output.
     response = client.messages.parse(
         model=settings.anthropic_model,
         max_tokens=1500,

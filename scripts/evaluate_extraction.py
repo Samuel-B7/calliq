@@ -1,10 +1,13 @@
 
+# Evaluation automatique de la qualite d'extraction de Claude sur un jeu de cas.
+# Pour chaque champ suivi, la valeur predite est normalisee puis comparee au resultat attendu.
 import json
 from pathlib import Path
 
 from app.services.llm_analysis import analyze_call
 
 
+# Chemin du jeu de cas relatif a la racine depuis laquelle le script est execute.
 DATASET_PATH = Path("data/evaluation/cases.json")
 
 FIELDS_TO_EVALUATE = [
@@ -17,13 +20,24 @@ FIELDS_TO_EVALUATE = [
 
 
 def normalize(value):
-    """Normalize strings before comparing them."""
+    """
+    Normalise une valeur avant comparaison.
+
+    Les chaines sont espacees proprement puis transformees en minuscules.
+    Les valeurs numeriques ou autres restent inchangees.
+    """
     if isinstance(value, str):
         return value.strip().lower()
     return value
 
 
 def main():
+    """
+    Execute l'evaluation complete et affiche les resultats pour chaque champ.
+
+    Les compteurs separent les predictions correctes du nombre total de predictions.
+    L'exactitude globale est calculee a partir de toutes les predictions combinees.
+    """
     cases = json.loads(
         DATASET_PATH.read_text(encoding="utf-8")
     )

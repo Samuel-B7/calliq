@@ -1,19 +1,25 @@
 
+# Calcul deterministe du score commercial d'un prospect.
+# Cette logique ne repose pas sur Claude : elle applique des regles explicites
+# a l'information structuree deja extraite du transcript.
 from app.models.schemas import CallAnalysis, LeadScore
 
 
 def calculate_lead_score(analysis: CallAnalysis) -> LeadScore:
     """
-    Calculate a deterministic commercial qualification score.
+    Calcule un score commercial deterministe de 0 a 100.
 
-    The score is based on predefined business rules,
-    not on an LLM-generated score.
+    Chaque critere connu rapporte un nombre fixe de points. Le score final est
+    obtenu par addition ; aucune valeur aleatoire ni appel a un modele n'est utilise.
+    La categorie est ensuite derivee des seuils 40 et 70.
     """
 
+    # breakdown conserve le detail des points par critere.
+    # reasons conserve les explications affichees dans l'interface.
     breakdown = {}
     reasons = []
 
-    # 1. Budget
+    # 1. Budget : un budget numerique strictement positif rapporte 20 points.
     if analysis.budget is not None and analysis.budget > 0:
         breakdown["budget"] = 20
         reasons.append("A budget has been clearly identified.")

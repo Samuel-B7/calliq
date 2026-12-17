@@ -1,0 +1,1 @@
+"""Contient les modeles Pydantic partagees par les services et l'API."""
